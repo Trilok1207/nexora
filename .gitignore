@@ -1,0 +1,26 @@
+# dependencies
+node_modules/
+
+# next build output
+.next/
+out/
+*.tsbuildinfo
+next-env.d.ts
+
+# local data (PGlite, uploads)
+data/
+uploads/
+
+# environment: never commit real values
+.env
+.env.local
+.env.*.local
+.env*.local
+!.env.example
+
+# vercel link metadata
+.vercel/
+
+# misc
+.DS_Store
+npm-debug.log*
