@@ -61,6 +61,16 @@ npx vercel env add APP_URL production         # https://<production-alias>
 npx vercel deploy --prod
 ```
 
+### Automatic deploys from GitHub
+
+The project is linked to <https://github.com/Trilok1207/nexora> with production branch `main`.
+Any push to `main` builds and promotes a production deployment; other branches and pull requests get
+preview deployments. The existing production alias does not change, so the live URL keeps working.
+
+```bash
+git push origin main     # Vercel builds automatically; watch Deployments in the dashboard
+```
+
 Then verify, in this order:
 
 ```bash
@@ -137,7 +147,10 @@ Move rate limiting to Redis before running more than one instance.
 1. Create test-mode products/prices for Pro, AI Premium, Recruiter (and Enterprise if sold self-serve).
 2. Set `STRIPE_SECRET_KEY` and each `STRIPE_PRICE_*`.
 3. Add a webhook endpoint at `https://your-domain.example/api/v1/billing/webhook` for:
-   `checkout.session.completed`, `customer.subscription.deleted`, `invoice.payment_failed`.
+   `checkout.session.completed`, `customer.subscription.created`, `customer.subscription.updated`,
+   `customer.subscription.deleted`, `invoice.paid`, `invoice.payment_failed`.
+   Enable the customer portal in the Stripe dashboard so `POST /api/v1/billing/portal` can return a
+   session (card updates, invoices, cancellation).
 4. Put the signing secret in `STRIPE_WEBHOOK_SECRET`; the handler verifies signatures and a 5-minute
    timestamp tolerance before touching the database.
 5. Test with `stripe trigger checkout.session.completed` and a real test-card checkout.
@@ -169,9 +182,11 @@ opening registration to the public.
 ## 8. CI/CD
 
 `.github/workflows/ci.yml` runs install → typecheck → tests → migrate+seed on a throwaway database →
-production build. Vercel deploys are currently started manually from the linked project
-(`npx vercel deploy --prod`); connect a Git repository to the Vercel project to get automatic
-deployments on push.
+production build, against the bundled PGlite engine (no database secrets in CI).
+
+Vercel is linked to <https://github.com/Trilok1207/nexora> (production branch `main`), so a push to
+`main` triggers the production build. `npx vercel deploy --prod` remains available for emergency
+manual deploys from a working copy.
 
 ---
 

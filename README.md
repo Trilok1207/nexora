@@ -93,9 +93,19 @@ Everything below is wired to the database and enforced server-side.
 
 **Billing**
 - Five plans with enforced entitlements (AI quota, connections, projects, applications, talent search, analytics).
-- Real Stripe Checkout session creation and signed webhook handling (`checkout.session.completed`,
-  `customer.subscription.deleted`, `invoice.payment_failed`) for plan changes and payments.
+- Real Stripe Checkout session creation and signed webhook handling
+  (`checkout.session.completed`, `customer.subscription.created/updated/deleted`, `invoice.paid`,
+  `invoice.payment_failed`) for plan, period, cancellation and payment state.
+- Stripe customer portal (`POST /api/v1/billing/portal`) for card updates, invoices and cancellation.
+- Enterprise/custom plans use a sales-assisted request form stored in `plan_requests` and reviewed in the
+  admin console; nothing is charged and no plan changes before webhook confirmation.
 - **Without Stripe credentials checkout returns 503 and nothing simulates a successful payment.**
+
+**Organisations**
+- Workspaces with owner/admin/recruiter/member roles, profile editing, member invitations that the
+  invitee accepts or declines, role changes, removal and audit entries.
+- Organisation applicants analytics plus a CSV export guarded by role and the Recruiter/Enterprise plan.
+- Admin verification badge for organisations; closed roles stop accepting applications.
 
 **Admin**
 - Moderation queue with resolve/dismiss + notes, member role/plan management, audit log,
@@ -195,6 +205,7 @@ Copy `.env.example` to `.env.local` (already created for local use).
 | `FALLBACK_API_KEY`, `FALLBACK_BASE_URL`, `FALLBACK_MODEL` | Secondary provider | No fallback |
 | `STRIPE_SECRET_KEY`, `STRIPE_PRICE_*`, `STRIPE_WEBHOOK_SECRET` | Checkout + webhook verification | Checkout returns 503 |
 | `RESEND_API_KEY`, `MAIL_FROM` | Transactional email | Links logged server-side, UI says not configured |
+| `CONTACT_INBOX`, `SALES_INBOX` | Recipients for contact and enterprise requests | Falls back to `hello@` / `sales@nexora.app` |
 
 Never commit real secrets. The repository contains placeholders only.
 
@@ -212,7 +223,9 @@ Never commit real secrets. The repository contains placeholders only.
 | GET | `/api/v1/opportunities?q=&type=&page=` | public | Open opportunities |
 | POST | `/api/v1/ai/assistant` | session | `{ agent, message }`; 503 unconfigured, 429 over quota |
 | POST | `/api/v1/billing/checkout` | session | Form or JSON; returns Stripe URL / 503 |
-| POST | `/api/v1/billing/webhook` | Stripe signature | Applies subscription state |
+| POST | `/api/v1/billing/webhook` | Stripe signature | Applies subscription, invoice and cancellation state |
+| POST | `/api/v1/billing/portal` | session | Opens the Stripe customer portal, 503 unconfigured |
+| GET | `/api/v1/organisations/[slug]/applications/export` | org role + plan | CSV of applicants, handles only |
 | GET | `/api/v1/account/export` | session | JSON download of the member's data |
 
 All responses are `no-store`. Errors use `{ error, fieldErrors? }` with 4xx/5xx status codes.
@@ -229,16 +242,17 @@ All responses are `no-store`. Errors use `{ error, fieldErrors? }` with 4xx/5xx 
   data export and admin role enforcement.
 - `npm run build` — production build succeeded (12 static pages, all dynamic routes compiled).
 
-Not verified: live Stripe checkout/webhooks (no credentials), email delivery (no provider key), AI
-completions (no model key, so only the 503 setup path was exercised), server actions exercised through
-the browser UI, and mobile layouts. No deployment was performed.
+Deployed at <https://nexora-six-gilt-31.vercel.app> (Vercel, Supabase Postgres). Not verified: live Stripe
+checkout/webhooks/portal (no credentials), email delivery (no provider key), AI completions (no model key,
+so only the 503 setup path was exercised), server actions exercised through the browser UI, and mobile layouts.
 
 ---
 
 ## 8. Known limitations / next steps
 
-1. **Postgres port** — implement the adapter and dialect migration before multi-instance production.
-2. **Redis** — move rate limits and sessions there for horizontal scaling.
+1. **Redis** — move rate limits there before running more than one instance.
+2. **Email/AI/Stripe keys** — the integration code is complete, but the deployment has no provider keys, so
+   checkout and agents return 503 and reset links are only logged. Add the variables in section 5 to enable them.
 3. **File uploads** — S3-compatible storage with type/size validation and signed URLs.
 4. **Vector search** — embeddings + pgvector/Qdrant for semantic discovery; keep deterministic
    scoring as the explainable baseline.
